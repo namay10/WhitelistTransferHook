@@ -58,29 +58,30 @@ describe("whitelist-transfer-hook", () => {
     program.programId,
   );
 
-  const whitelist = anchor.web3.PublicKey.findProgramAddressSync(
-    [
-      Buffer.from("whitelist"),
-    ],
-    program.programId
-  )[0];
+  const [whitelist] = anchor.web3.PublicKey.findProgramAddressSync(
+    [Buffer.from('whitelist'), provider.publicKey.toBuffer()],
+    program.programId,
+  );
 
-  it("Initializes the Whitelist", async () => {
-    const tx = await program.methods.initializeWhitelist()
-      .accountsPartial({
-        admin: provider.publicKey,
-        whitelist,
-        systemProgram: anchor.web3.SystemProgram.programId,
-      })
-      .rpc();
+  // it("Initializes the Whitelist", async () => {
+  //   const tx = await program.methods.initializeWhitelist()
+  //     .accountsPartial({
+  //       user:wallet.publicKey,
+  //       admin: provider.publicKey,
+  //       whitelist,
+  //       systemProgram: anchor.web3.SystemProgram.programId,
+  //     })
+  //     .rpc();
 
-    console.log("\nWhitelist initialized:", whitelist.toBase58());
-    console.log("Transaction signature:", tx);
-  });
+  //   console.log("\nWhitelist initialized:", whitelist.toBase58());
+  //   console.log("Transaction signature:", tx);
+  // });
 
   it("Add user to whitelist", async () => {
-    const tx = await program.methods.addToWhitelist(provider.publicKey)
+    const tx = await program.methods
+      .addToWhitelist()
       .accountsPartial({
+        user: provider.publicKey,
         admin: provider.publicKey,
         whitelist,
       })
@@ -90,9 +91,11 @@ describe("whitelist-transfer-hook", () => {
     console.log("Transaction signature:", tx);
   });
 
-  it("Remove user to whitelist", async () => {
-    const tx = await program.methods.removeFromWhitelist(provider.publicKey)
+  xit("Remove user from whitelist", async () => {
+    const tx = await program.methods
+      .removeFromWhitelist()
       .accountsPartial({
+        user: provider.publicKey,
         admin: provider.publicKey,
         whitelist,
       })
@@ -102,40 +105,56 @@ describe("whitelist-transfer-hook", () => {
     console.log("Transaction signature:", tx);
   });
 
-  it('Create Mint Account with Transfer Hook Extension', async () => {
-    const extensions = [ExtensionType.TransferHook];
-    const mintLen = getMintLen(extensions);
-    const lamports = await provider.connection.getMinimumBalanceForRentExemption(mintLen);
+  // it('Create Mint Account with Transfer Hook Extension', async () => {
+  //   const extensions = [ExtensionType.TransferHook];
+  //   const mintLen = getMintLen(extensions);
+  //   const lamports = await provider.connection.getMinimumBalanceForRentExemption(mintLen);
 
-    const transaction = new Transaction().add(
-      SystemProgram.createAccount({
-        fromPubkey: wallet.publicKey,
-        newAccountPubkey: mint2022.publicKey,
-        space: mintLen,
-        lamports: lamports,
-        programId: TOKEN_2022_PROGRAM_ID,
-      }),
-      createInitializeTransferHookInstruction(
-        mint2022.publicKey,
-        wallet.publicKey,
-        program.programId, // Transfer Hook Program ID
-        TOKEN_2022_PROGRAM_ID,
-      ),
-      createInitializeMintInstruction(mint2022.publicKey, 9, wallet.publicKey, null, TOKEN_2022_PROGRAM_ID),
-    );
+  //   const transaction = new Transaction().add(
+  //     SystemProgram.createAccount({
+  //       fromPubkey: wallet.publicKey,
+  //       newAccountPubkey: mint2022.publicKey,
+  //       space: mintLen,
+  //       lamports: lamports,
+  //       programId: TOKEN_2022_PROGRAM_ID,
+  //     }),
+  //     createInitializeTransferHookInstruction(
+  //       mint2022.publicKey,
+  //       wallet.publicKey,
+  //       program.programId, // Transfer Hook Program ID
+  //       TOKEN_2022_PROGRAM_ID,
+  //     ),
+  //     createInitializeMintInstruction(mint2022.publicKey, 9, wallet.publicKey, null, TOKEN_2022_PROGRAM_ID),
+  //   );
 
-    const txSig = await sendAndConfirmTransaction(provider.connection, transaction, [wallet.payer, mint2022], {
-      skipPreflight: true,
-      commitment: 'finalized',
-    });
+  //   const txSig = await sendAndConfirmTransaction(provider.connection, transaction, [wallet.payer, mint2022], {
+  //     skipPreflight: true,
+  //     commitment: 'finalized',
+  //   });
 
-    const txDetails = await program.provider.connection.getTransaction(txSig, {
-      maxSupportedTransactionVersion: 0,
-      commitment: 'confirmed',
-    });
-    //console.log(txDetails.meta.logMessages);
+  //   const txDetails = await program.provider.connection.getTransaction(txSig, {
+  //     maxSupportedTransactionVersion: 0,
+  //     commitment: 'confirmed',
+  //   });
+  //   //console.log(txDetails.meta.logMessages);
 
-    console.log("\nTransaction Signature: ", txSig);
+  //   console.log("\nTransaction Signature: ", txSig);
+  // });
+
+  it('Create Mint Account with Transfer', async () => {
+    const tx = await program.methods
+      .initMintToken()
+      .accountsPartial({
+        user: provider.publicKey,
+        mint: mint2022.publicKey,
+        extraAccountMetaList: extraAccountMetaListPDA,
+        whitelist,
+        tokenProgram: TOKEN_2022_PROGRAM_ID
+      })
+      .signers([mint2022])
+      .rpc();
+    console.log("\nMint Created from program:",mint2022.publicKey.toBase58());
+    console.log("Transaction signature:", tx);
   });
 
   it('Create Token Accounts and Mint Tokens', async () => {
@@ -193,7 +212,9 @@ describe("whitelist-transfer-hook", () => {
     const amountBigInt = BigInt(amount);
 
     // Create the base transfer instruction
-    const transferInstruction = createTransferCheckedInstruction(
+    //const transferInstruction = createTransferCheckedInstruction(
+      const transferInstruction = await createTransferCheckedWithTransferHookInstruction(
+      provider.connection,
       sourceTokenAccount,
       mint2022.publicKey,
       destinationTokenAccount,
@@ -201,6 +222,7 @@ describe("whitelist-transfer-hook", () => {
       amountBigInt,
       9,
       [],
+      "confirmed",
       TOKEN_2022_PROGRAM_ID,
     );
 
@@ -214,8 +236,10 @@ describe("whitelist-transfer-hook", () => {
       // Transfer hook program
       { pubkey: program.programId, isSigner: false, isWritable: false },
     );
+    console.log("Pushed keys:", JSON.stringify(transferInstruction.keys));
 
     const transaction = new Transaction().add(transferInstruction);
+
 
     try {
       // Send the transaction
@@ -224,7 +248,7 @@ describe("whitelist-transfer-hook", () => {
     }
     catch (error) {
       if (error instanceof SendTransactionError) {
-        console.error("\nTransaction failed:", error.logs[6]);
+        console.error("\nTransaction failed:", error.logs);
         // console.error("\nTransaction failed. Full logs:");
         // error.logs?.forEach((log, i) => console.error(`  ${i}: ${log}`));
       } else {

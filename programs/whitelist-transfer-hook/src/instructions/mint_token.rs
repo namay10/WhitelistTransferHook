@@ -17,16 +17,18 @@ pub struct TokenFactory<'info> {
         payer = user,
         mint::decimals = 9,
         mint::authority = user,
+        extensions::transfer_hook::authority=user,
+        extensions::transfer_hook::program_id=crate::ID,
     )]
     pub mint: InterfaceAccount<'info, Mint>,
     /// CHECK: ExtraAccountMetaList Account, will be checked by the transfer hook
     #[account(mut)]
     pub extra_account_meta_list: UncheckedAccount<'info>,
     #[account(
-        seeds = [b"whitelist"], 
+        seeds = [b"whitelist",user.key().as_ref()], 
         bump
     )]
-    pub blocklist: Account<'info, Whitelist>,
+    pub whitelist: Account<'info, Whitelist>,
     pub system_program: Program<'info, System>,
     pub token_program: Interface<'info, TokenInterface>,
 }

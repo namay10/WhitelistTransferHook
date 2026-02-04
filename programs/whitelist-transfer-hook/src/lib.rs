@@ -26,13 +26,15 @@ pub mod whitelist_transfer_hook {
     pub fn initialize_whitelist(ctx: Context<InitializeWhitelist>) -> Result<()> {
         ctx.accounts.initialize_whitelist(ctx.bumps)
     }
-
-    pub fn add_to_whitelist(ctx: Context<WhitelistOperations>, user: Pubkey) -> Result<()> {
-        ctx.accounts.add_to_whitelist(user)
+    pub fn add_to_whitelist(ctx: Context<AddToWhitelist>) -> Result<()> {
+        ctx.accounts.add_to_whitelist(&ctx.bumps)
     }
 
-    pub fn remove_from_whitelist(ctx: Context<WhitelistOperations>, user: Pubkey) -> Result<()> {
-        ctx.accounts.remove_from_whitelist(user)
+    pub fn remove_from_whitelist(ctx: Context<RemoveFromWhitelist>) -> Result<()> {
+        ctx.accounts.remove_from_whitelist()
+    }
+    pub fn init_mint_token(ctx:Context<TokenFactory>)->Result<()>{
+        ctx.accounts.init_mint(&ctx.bumps)
     }
 
     pub fn initialize_transfer_hook(ctx: Context<InitializeExtraAccountMetaList>) -> Result<()> {

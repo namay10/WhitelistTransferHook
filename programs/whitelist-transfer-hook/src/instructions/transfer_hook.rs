@@ -39,7 +39,7 @@ pub struct TransferHook<'info> {
     )]
     pub extra_account_meta_list: UncheckedAccount<'info>,
     #[account(
-        seeds = [b"whitelist"], 
+        seeds = [b"whitelist", owner.key().as_ref()],
         bump = whitelist.bump,
     )]
     pub whitelist: Account<'info, Whitelist>,
@@ -55,10 +55,12 @@ impl<'info> TransferHook<'info> {
         msg!("Source token owner: {}", self.source_token.owner);
         msg!("Destination token owner: {}", self.destination_token.owner);
 
-        if self.whitelist.address.contains(&self.source_token.owner) {
-            msg!("Transfer allowed: The address is whitelisted");
+        // Whitelist PDA is derived from owner (source token owner). If this account is present
+        // and validated by the constraint above, the owner is whitelisted.
+        if self.owner.key() == self.source_token.owner {
+            msg!("Transfer allowed: The owner is whitelisted");
         } else {
-            panic!("TransferHook: Address is not whitelisted");
+            panic!("TransferHook: Owner is not whitelisted");
         }
 
         Ok(())
